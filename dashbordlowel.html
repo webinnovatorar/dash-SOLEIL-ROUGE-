@@ -169,7 +169,7 @@
     <script>
         const API_URL = "https://soleil-api.web-innovator-ar.workers.dev/api/orders";
         let orders = [];
-        let currentFilter = 'all';
+        let currentFilter = 'En attente'; // الافتراضي هو عرض الطلبات المنتظرة لتبقى الصفحة نظيفة دائماً
 
         // Fetch Orders directly from Cloudflare Worker API
         async function fetchOrders() {
@@ -179,7 +179,6 @@
                 
                 const data = await response.json();
                 
-                // Map incoming API data structure to internal format
                 orders = data.map(o => ({
                     id: o.id || 'CMD-000',
                     clientName: o.name || 'بدون اسم',
@@ -346,15 +345,30 @@
             }).join('');
         }
 
-        function updateOrderStatus(id, newStatus) {
-            const index = orders.findIndex(o => o.id === id);
-            if (index !== -1) {
-                orders[index].status = newStatus;
-                renderOrders();
-                
-                const msg = newStatus === 'Confirmer' ? 'تم تأكيد الطلبية بنجاح ✅' : 
-                            newStatus === 'Annuler' ? 'تم تحويل الطلبية إلى ملغاة ❌' : 'تم إعادة الطلبية إلى الانتظار ⏳';
-                showToast(msg, newStatus === 'Confirmer' ? 'success' : 'info');
+        async function updateOrderStatus(id, newStatus) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (!response.ok) throw new Error("فشل تحديث الحالة في السيرفر");
+
+                const index = orders.findIndex(o => o.id === id);
+                if (index !== -1) {
+                    orders[index].status = newStatus;
+                    renderOrders();
+                    
+                    const msg = newStatus === 'Confirmer' ? 'تم نقل الطلبية إلى المؤكدة ✅' : 
+                                newStatus === 'Annuler' ? 'تم نقل الطلبية إلى الملغاة ❌' : 'تم إعادة الطلبية إلى الانتظار ⏳';
+                    showToast(msg, newStatus === 'Confirmer' ? 'success' : 'info');
+                }
+            } catch (error) {
+                console.error("Error updating order status:", error);
+                showToast("تعذر حفظ التحديث على السيرفر", "error");
             }
         }
 
@@ -381,8 +395,9 @@
             }, 4000);
         }
 
-        // Fetch data on startup and poll every 15 seconds
         window.onload = function() {
+            // تفعيل فلتر "En attente" افتراضياً لتبدأ الصفحة بنظافة
+            setFilter('En attente');
             fetchOrders();
             setInterval(fetchOrders, 15000);
         };
