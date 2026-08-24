@@ -347,12 +347,12 @@
 
         async function updateOrderStatus(id, newStatus) {
             try {
-                const response = await fetch(`${API_URL}/${id}`, {
-                    method: "PUT",
+                const response = await fetch(API_URL, {
+                    method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({ status: newStatus })
+                    body: JSON.stringify({ action: "update_status", id: id, status: newStatus })
                 });
 
                 if (!response.ok) throw new Error("فشل تحديث الحالة في السيرفر");
@@ -396,7 +396,6 @@
         }
 
         window.onload = function() {
-            // تفعيل فلتر "En attente" افتراضياً لتبدأ الصفحة بنظافة
             setFilter('En attente');
             fetchOrders();
             setInterval(fetchOrders, 15000);
